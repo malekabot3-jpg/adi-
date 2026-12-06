@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>$ADI BSC Payout Admin Panel (formadmin.html)</title>
+  <title>$ADI BSC Payout Admin Panel (Trust Wallet)</title>
   <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
@@ -70,12 +70,12 @@
 
     .wallet-pill {
       font-size: 0.82rem;
-      font-weight: 600;
+      font-weight: 700;
       padding: 8px 13px;
       border-radius: 999px;
       background: var(--card);
       border: 1px solid var(--line);
-      color: var(--silver);
+      color: var(--ok);
       word-break: break-all;
     }
 
@@ -304,17 +304,17 @@
       <div class="top-header">
         <div>
           <h1>$ADI BSC Payout Admin Panel</h1>
-          <p class="sub">Copy & paste your BSC wallet address directly to add it, pay up to 200 users in 1 click, and export Name, TxHash & Amount PDF.</p>
+          <p class="sub">Connect Trust Wallet or paste your BSC wallet address, load database users, pay up to 200 in 1 click, and export Name, TxHash & Amount PDF.</p>
         </div>
-        <div id="walletStatus" class="wallet-pill">Wallet: Not Added</div>
+        <div id="walletStatus" class="wallet-pill">Wallet: Ready to Add / Connect</div>
       </div>
 
       <div class="paste-box">
-        <label for="pasteWalletInput">Copy & Paste Your BSC Sender Wallet Address (0x...)</label>
+        <label for="pasteWalletInput">Copy & Paste Your BSC Wallet Address (0x...)</label>
         <div class="paste-row">
-          <input type="text" id="pasteWalletInput" placeholder="Paste your 0x... BSC wallet address here" autocomplete="off" />
+          <input type="text" id="pasteWalletInput" placeholder="Paste 0x... wallet address here" autocomplete="off" />
           <button id="addWalletBtn" class="btn-primary">Add Wallet</button>
-          <button id="connectInjectedBtn">Browser Wallet</button>
+          <button id="trustWalletBtn">Connect Trust Wallet</button>
         </div>
       </div>
 
@@ -339,10 +339,6 @@
           <label for="amountPerUser">$ADI Amount Per Address</label>
           <input type="text" id="amountPerUser" value="100" />
         </div>
-        <div>
-          <label for="signerPrivKey">BSC Private Key (For Direct RPC Pay)</label>
-          <input type="password" id="signerPrivKey" placeholder="0x... (optional if using browser wallet)" autocomplete="off" />
-        </div>
       </div>
 
       <div class="btn-row">
@@ -365,7 +361,7 @@
         <div>$ADI Balance: <strong id="statBalance">-</strong></div>
       </div>
 
-      <div id="logBar" class="log-bar">Paste your 0x... wallet address and click "Add Wallet", then click "Load Entries".</div>
+      <div id="logBar" class="log-bar">Loading entries from Firebase...</div>
     </div>
 
     <div class="filter-bar">
@@ -401,14 +397,13 @@
 
     const pasteWalletInput = document.getElementById("pasteWalletInput");
     const addWalletBtn = document.getElementById("addWalletBtn");
-    const connectInjectedBtn = document.getElementById("connectInjectedBtn");
+    const trustWalletBtn = document.getElementById("trustWalletBtn");
 
     const fbUrlInput = document.getElementById("fbUrl");
     const tokenAddrInput = document.getElementById("tokenAddr");
     const disperseAddrInput = document.getElementById("disperseAddr");
     const tokenDecimalsInput = document.getElementById("tokenDecimals");
     const amountPerUserInput = document.getElementById("amountPerUser");
-    const signerPrivKeyInput = document.getElementById("signerPrivKey");
     const statusFilterSelect = document.getElementById("statusFilter");
 
     const loadBtn = document.getElementById("loadBtn");
@@ -428,17 +423,13 @@
     const statBalance = document.getElementById("statBalance");
     const showingCount = document.getElementById("showingCount");
 
-    const savedFb = localStorage.getItem("adi_admin_fb_url_v4");
-    const savedDisperse = localStorage.getItem("adi_admin_disperse_v4");
-    const savedWallet = localStorage.getItem("adi_admin_wallet_v4");
+    const savedFb = localStorage.getItem("adi_admin_fb_url_v5");
+    const savedDisperse = localStorage.getItem("adi_admin_disperse_v5");
+    const savedWallet = localStorage.getItem("adi_admin_wallet_v5");
     if (savedFb) fbUrlInput.value = savedFb;
     if (savedDisperse) disperseAddrInput.value = savedDisperse;
-    if (savedWallet) {
-      pasteWalletInput.value = savedWallet;
-      setAddedWallet(savedWallet, false);
-    }
 
-    let activeWalletAddress = savedWallet && ethers.isAddress(savedWallet) ? ethers.getAddress(savedWallet) : null;
+    let activeWalletAddress = null;
     let entriesMap = {};
     let isBusy = false;
 
@@ -448,25 +439,35 @@
 
     function getCleanDbUrl() {
       const raw = fbUrlInput.value.trim().replace(/\/+$/, "");
-      if (raw) localStorage.setItem("adi_admin_fb_url_v4", raw);
+      if (raw) localStorage.setItem("adi_admin_fb_url_v5", raw);
       return raw;
     }
 
+    function normalizeHexAddress(addr) {
+      const clean = String(addr || "").trim();
+      if (!/^0x[a-fA-F0-9]{40}$/.test(clean)) return null;
+      return `0x${clean.slice(2).toLowerCase()}`;
+    }
+
     function setAddedWallet(addr, logIt = true) {
-      const trimmed = (addr || "").trim();
-      if (!ethers.isAddress(trimmed)) {
-        if (logIt) setLog("Invalid wallet address. Paste a valid 0x... BEP-20 address.");
+      const norm = normalizeHexAddress(addr);
+      if (!norm) {
+        if (logIt) setLog("Please paste a valid 42-character 0x... BEP-20 wallet address.");
         return;
       }
-      const checksumAddr = ethers.getAddress(trimmed);
-      activeWalletAddress = checksumAddr;
-      localStorage.setItem("adi_admin_wallet_v4", checksumAddr);
-      walletStatus.textContent = `Wallet: ${checksumAddr.slice(0, 6)}...${checksumAddr.slice(-4)}`;
-      statWallet.textContent = `${checksumAddr.slice(0, 6)}...${checksumAddr.slice(-4)}`;
+      activeWalletAddress = norm;
+      pasteWalletInput.value = norm;
+      localStorage.setItem("adi_admin_wallet_v5", norm);
+      walletStatus.textContent = `Wallet Added: ${norm.slice(0, 6)}...${norm.slice(-4)}`;
+      statWallet.textContent = `${norm.slice(0, 6)}...${norm.slice(-4)}`;
       if (logIt) {
-        setLog(`Wallet added: ${checksumAddr}`);
+        setLog(`Wallet added: ${norm}`);
       }
       refreshBalance();
+    }
+
+    if (savedWallet && normalizeHexAddress(savedWallet)) {
+      setAddedWallet(savedWallet, false);
     }
 
     async function refreshBalance() {
@@ -475,7 +476,7 @@
         return;
       }
       try {
-        const tokenAddr = tokenAddrInput.value.trim();
+        const tokenAddr = normalizeHexAddress(tokenAddrInput.value) || tokenAddrInput.value.trim();
         const decimals = parseInt(tokenDecimalsInput.value, 10) || 18;
         const rpcProvider = new ethers.JsonRpcProvider(BSC_RPC_URL);
         const tokenContract = new ethers.Contract(tokenAddr, ERC20_ABI, rpcProvider);
@@ -486,22 +487,38 @@
       }
     }
 
-    async function connectInjectedBrowserWallet() {
+    function resolveTrustOrEthereumProvider() {
+      if (window.trustwallet && window.trustwallet.ethereum) {
+        return window.trustwallet.ethereum;
+      }
+      if (window.ethereum && Array.isArray(window.ethereum.providers)) {
+        const tw = window.ethereum.providers.find(p => p.isTrust || p.isTrustWallet);
+        if (tw) return tw;
+      }
+      if (window.ethereum) {
+        return window.ethereum;
+      }
+      return null;
+    }
+
+    async function connectTrustWallet() {
+      const ethProvider = resolveTrustOrEthereumProvider();
+      if (!ethProvider) {
+        setLog("Trust Wallet provider not detected here. Open this URL inside Trust Wallet DApp Browser or paste your 0x... wallet address above and click Add Wallet.");
+        return;
+      }
+
       try {
-        if (!window.ethereum) {
-          setLog("No browser wallet extension found. Paste your wallet address in the box above and click Add Wallet.");
-          return;
-        }
-        const currentChain = await window.ethereum.request({ method: "eth_chainId" });
+        const currentChain = await ethProvider.request({ method: "eth_chainId" });
         if (currentChain !== BSC_CHAIN_ID_HEX) {
           try {
-            await window.ethereum.request({
+            await ethProvider.request({
               method: "wallet_switchEthereumChain",
               params: [{ chainId: BSC_CHAIN_ID_HEX }]
             });
-          } catch (e) {
-            if (e.code === 4902) {
-              await window.ethereum.request({
+          } catch (switchErr) {
+            if (switchErr.code === 4902) {
+              await ethProvider.request({
                 method: "wallet_addEthereumChain",
                 params: [{
                   chainId: BSC_CHAIN_ID_HEX,
@@ -514,67 +531,17 @@
             }
           }
         }
-        const browserProvider = new ethers.BrowserProvider(window.ethereum);
+
+        const browserProvider = new ethers.BrowserProvider(ethProvider);
         await browserProvider.send("eth_requestAccounts", []);
         const signer = await browserProvider.getSigner();
         const addr = await signer.getAddress();
-        pasteWalletInput.value = addr;
         setAddedWallet(addr, true);
-      } catch (err) {
-        setLog(`Browser wallet error: ${err.message}`);
-      }
-    }
-
-    async function getPaymentSigner() {
-      const pkRaw = signerPrivKeyInput.value.trim();
-      if (pkRaw) {
-        const normalizedPk = pkRaw.startsWith("0x") ? pkRaw : `0x${pkRaw}`;
-        const rpcProvider = new ethers.JsonRpcProvider(BSC_RPC_URL);
-        const walletSigner = new ethers.Wallet(normalizedPk, rpcProvider);
-        if (!activeWalletAddress) {
-          setAddedWallet(walletSigner.address, false);
-        }
-        return walletSigner;
-      }
-
-      if (window.ethereum) {
-        const currentChain = await window.ethereum.request({ method: "eth_chainId" });
-        if (currentChain !== BSC_CHAIN_ID_HEX) {
-          await window.ethereum.request({
-            method: "wallet_switchEthereumChain",
-            params: [{ chainId: BSC_CHAIN_ID_HEX }]
-          });
-        }
-        const browserProvider = new ethers.BrowserProvider(window.ethereum);
-        await browserProvider.send("eth_requestAccounts", []);
-        const signer = await browserProvider.getSigner();
-        const addr = await signer.getAddress();
-        if (!activeWalletAddress) {
-          setAddedWallet(addr, false);
-        }
+        setLog(`Trust Wallet connected on BSC: ${addr}`);
         return signer;
-      }
-
-      throw new Error("Enter your BSC Private Key above for direct payment, or open in a wallet-enabled browser.");
-    }
-
-    async function approveDisperseContract() {
-      try {
-        const tokenAddr = tokenAddrInput.value.trim();
-        const disperseAddr = disperseAddrInput.value.trim();
-        if (!ethers.isAddress(tokenAddr) || !ethers.isAddress(disperseAddr)) {
-          setLog("Enter valid $ADI Token Contract and Disperse Contract addresses first.");
-          return;
-        }
-        localStorage.setItem("adi_admin_disperse_v4", disperseAddr);
-        const signer = await getPaymentSigner();
-        const tokenContract = new ethers.Contract(tokenAddr, ERC20_ABI, signer);
-        setLog("Sending token approval for Disperse Contract...");
-        const tx = await tokenContract.approve(disperseAddr, ethers.MaxUint256);
-        await tx.wait();
-        setLog(`Approved Disperse Contract (${disperseAddr}). Ready to pay up to 200 users in 1 click.`);
       } catch (err) {
-        setLog(`Approve failed: ${err.shortMessage || err.message}`);
+        setLog(`Trust Wallet connection failed: ${err.message}`);
+        return null;
       }
     }
 
@@ -607,7 +574,7 @@
       showingCount.textContent = String(filtered.length);
 
       if (filtered.length === 0) {
-        entriesList.innerHTML = `<div class="top-box">No matching submissions found.</div>`;
+        entriesList.innerHTML = `<div class="top-box">No user entries found in Firebase database yet.</div>`;
         return;
       }
 
@@ -716,17 +683,39 @@
         setLog("Please enter Firebase Realtime DB URL.");
         return;
       }
-      setLog("Loading entries from Firebase...");
+      setLog("Loading user entries from Firebase...");
       try {
-        const res = await fetch(`${dbUrl}/adi_1m_distribution.json`);
+        const res = await fetch(`${dbUrl}/adi_1m_distribution.json?t=${Date.now()}`, { cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         entriesMap = data && typeof data === "object" ? data : {};
         renderEntries();
         await refreshBalance();
-        setLog(`Loaded ${Object.keys(entriesMap).length} entries.`);
+        setLog(`Loaded ${Object.keys(entriesMap).length} user entries from database.`);
       } catch (err) {
         setLog(`Load failed: ${err.message}`);
+      }
+    }
+
+    async function approveDisperseContract() {
+      try {
+        const tokenAddr = normalizeHexAddress(tokenAddrInput.value);
+        const disperseAddr = normalizeHexAddress(disperseAddrInput.value);
+        if (!tokenAddr || !disperseAddr) {
+          setLog("Enter valid $ADI Token Contract and Disperse Contract addresses first.");
+          return;
+        }
+        localStorage.setItem("adi_admin_disperse_v5", disperseAddr);
+        const signer = await connectTrustWallet();
+        if (!signer) return;
+
+        const tokenContract = new ethers.Contract(tokenAddr, ERC20_ABI, signer);
+        setLog("Confirm approval in Trust Wallet...");
+        const tx = await tokenContract.approve(disperseAddr, ethers.MaxUint256);
+        await tx.wait();
+        setLog(`Approved Disperse Contract (${disperseAddr}) via Trust Wallet.`);
+      } catch (err) {
+        setLog(`Approve failed: ${err.shortMessage || err.message}`);
       }
     }
 
@@ -768,12 +757,12 @@
         return;
       }
 
-      const tokenAddr = tokenAddrInput.value.trim();
-      const disperseAddr = disperseAddrInput.value.trim();
+      const tokenAddr = normalizeHexAddress(tokenAddrInput.value);
+      const disperseAddr = normalizeHexAddress(disperseAddrInput.value);
       const decimals = parseInt(tokenDecimalsInput.value, 10) || 18;
       const amountStr = amountPerUserInput.value.trim();
 
-      if (!ethers.isAddress(tokenAddr)) {
+      if (!tokenAddr) {
         setLog("Invalid $ADI BEP-20 contract address.");
         return;
       }
@@ -782,32 +771,35 @@
       pay200Btn.disabled = true;
 
       try {
-        const signer = await getPaymentSigner();
+        const signer = await connectTrustWallet();
+        if (!signer) throw new Error("Trust Wallet not connected.");
+
         const keys = pendingEntries.map(([k]) => k);
-        const recipients = pendingEntries.map(([k, v]) => (v.wallet || k).trim());
+        const recipients = pendingEntries.map(([k, v]) => normalizeHexAddress(v.wallet || k)).filter(Boolean);
         const unitAmount = ethers.parseUnits(amountStr, decimals);
         const amounts = recipients.map(() => unitAmount);
 
-        if (ethers.isAddress(disperseAddr)) {
-          localStorage.setItem("adi_admin_disperse_v4", disperseAddr);
+        if (disperseAddr) {
+          localStorage.setItem("adi_admin_disperse_v5", disperseAddr);
           const disperseContract = new ethers.Contract(disperseAddr, DISPERSE_ABI, signer);
-          setLog(`Paying ${amountStr} $ADI to ${recipients.length} users in ONE BSC transaction...`);
+          setLog(`Confirm payment of ${amountStr} $ADI to ${recipients.length} users in Trust Wallet...`);
           const tx = await disperseContract.disperseToken(tokenAddr, recipients, amounts);
-          setLog(`Payment Tx sent (${tx.hash.slice(0, 14)}...). Waiting for confirmation...`);
+          setLog(`Payment Tx sent (${tx.hash.slice(0, 14)}...). Waiting for BSC confirmation...`);
           await tx.wait();
 
           await saveBatchToFirebase(keys, tx.hash, amountStr);
           renderEntries();
           await refreshBalance();
           generatePayoutPdf(keys);
-          setLog(`Paid ${amountStr} $ADI to ${recipients.length} users in 1 click & generated PDF.`);
+          setLog(`Paid ${amountStr} $ADI to ${recipients.length} users via Trust Wallet & generated PDF.`);
         } else {
           const tokenContract = new ethers.Contract(tokenAddr, ERC20_ABI, signer);
           const completed = [];
           for (let i = 0; i < pendingEntries.length; i++) {
-            const [k] = pendingEntries[i];
-            const toAddr = recipients[i];
-            setLog(`Paying ${i + 1}/${recipients.length} (${toAddr})...`);
+            const [k, v] = pendingEntries[i];
+            const toAddr = normalizeHexAddress(v.wallet || k);
+            if (!toAddr) continue;
+            setLog(`Confirm payment ${i + 1}/${recipients.length} (${toAddr}) in Trust Wallet...`);
             const tx = await tokenContract.transfer(toAddr, unitAmount);
             await tx.wait();
             await saveBatchToFirebase([k], tx.hash, amountStr);
@@ -816,7 +808,7 @@
           renderEntries();
           await refreshBalance();
           if (completed.length > 0) generatePayoutPdf(completed);
-          setLog(`Completed ${completed.length} payments & generated PDF.`);
+          setLog(`Completed ${completed.length} payments via Trust Wallet & generated PDF.`);
         }
       } catch (err) {
         renderEntries();
@@ -857,14 +849,20 @@
     }
 
     addWalletBtn.addEventListener("click", () => setAddedWallet(pasteWalletInput.value, true));
-    pasteWalletInput.addEventListener("change", () => setAddedWallet(pasteWalletInput.value, true));
-    connectInjectedBtn.addEventListener("click", connectInjectedBrowserWallet);
+    pasteWalletInput.addEventListener("input", () => {
+      if (normalizeHexAddress(pasteWalletInput.value)) {
+        setAddedWallet(pasteWalletInput.value, true);
+      }
+    });
+    trustWalletBtn.addEventListener("click", connectTrustWallet);
     loadBtn.addEventListener("click", loadEntries);
     approveBtn.addEventListener("click", approveDisperseContract);
     pay200Btn.addEventListener("click", payUpTo200);
     downloadPdfBtn.addEventListener("click", () => generatePayoutPdf());
     statusFilterSelect.addEventListener("change", renderEntries);
     exportCsvBtn.addEventListener("click", exportCsv);
+
+    window.addEventListener("DOMContentLoaded", loadEntries);
   </script>
 </body>
 </html>

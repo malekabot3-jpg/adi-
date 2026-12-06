@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>$ADI BSC 200-User Payout & PDF Admin</title>
+  <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    :root {
+      --bg: #07090d;
+      --panel: #0f131a;
+      --card: #161c26;
+      --line: #2a3241;
+      --text: #eef2f6;
+      --muted: #9aa5b4;
+      --silver: #cbd5e1;
+      --ok: #4ade80;
+      --warn: #fbbf24;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      padding: 20px;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #181f2c 0%, var(--bg) 72%);
+      color: var(--text);
+    }
+
+    .wrap {
+      max-width: 1040px;
+      margin: 0 auto;
+    }
+
+    .top-box {
+      background: linear-gradient(180deg, #131822 0%, var(--panel) 100%);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.65);
+    }
+
+    .top-header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      font-size: 1.35rem;
+      color: var(--text);
+    }
+
+    .sub {
+      font-size: 0.86rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .wallet-pill {
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 8px 13px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      color: var(--silver);
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--silver);
+      margin-bottom: 5px;
+    }
+
+    input, select {
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 0.88rem;
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--silver);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    button {
+      padding: 10px 15px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid #475569;
+      background: #1a2230;
+      color: var(--text);
+      transition: filter 0.15s ease, transform 0.1s ease;
+    }
+
+    button:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.99);
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #e2e8f0 0%, #94a3b8 100%);
+      color: #07090d;
+      border-color: #cbd5e1;
+    }
+
+    .btn-batch {
+      background: linear-gradient(135deg, #f8fafc 0%, #cbd5e1 100%);
+      color: #07090d;
+      border-color: #e2e8f0;
+    }
+
+    .btn-pdf {
+      background: #1e293b;
+      border-color: #64748b;
+      color: #f8fafc;
+    }
+
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .stats strong {
+      color: var(--text);
+    }
+
+    .log-bar {
+      margin-top: 12px;
+      padding: 11px 13px;
+      border-radius: 10px;
+      background: rgba(203, 213, 225, 0.06);
+      border: 1px solid var(--line);
+      font-size: 0.84rem;
+      color: var(--silver);
+      line-height: 1.45;
+      word-break: break-word;
+    }
+
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .entries-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    .entry-card {
+      background: linear-gradient(180deg, #131822 0%, var(--panel) 100%);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .entry-info {
+      min-width: 240px;
+      flex: 1;
+      font-size: 0.86rem;
+      line-height: 1.55;
+      word-break: break-all;
+    }
+
+    .entry-info .name {
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .entry-info .handle {
+      color: var(--silver);
+    }
+
+    .entry-info .wallet {
+      color: var(--muted);
+      font-family: monospace;
+      font-size: 0.82rem;
+    }
+
+    .badge-status {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      margin-top: 6px;
+    }
+
+    .st-pending {
+      background: rgba(251, 191, 36, 0.14);
+      color: var(--warn);
+      border: 1px solid rgba(251, 191, 36, 0.4);
+    }
+
+    .st-sent {
+      background: rgba(74, 222, 128, 0.14);
+      color: var(--ok);
+      border: 1px solid rgba(74, 222, 128, 0.4);
+    }
+
+    .tx-link {
+      display: block;
+      margin-top: 5px;
+      font-size: 0.78rem;
+      color: #93c5fd;
+      text-decoration: none;
+    }
+
+    .tx-link:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top-box">
+      <div class="top-header">
+        <div>
+          <h1>$ADI BSC 200-User Payout & PDF Admin</h1>
+          <p class="sub">Send to up to 200 pending users in one click (or remaining users if fewer than 200) and download Name, TxHash & Amount PDF.</p>
+        </div>
+        <div id="walletStatus" class="wallet-pill">Wallet: Not Connected</div>
+      </div>
+
+      <div class="controls">
+        <div>
+          <label for="fbUrl">Firebase Realtime DB URL</label>
+          <input type="text" id="fbUrl" value="https://new-aditoken-default-rtdb.firebaseio.com" />
+        </div>
+        <div>
+          <label for="tokenAddr">$ADI BEP-20 Contract</label>
+          <input type="text" id="tokenAddr" value="0xDCAf4214Cb2c7503E124FC360d51d5BB43770383" />
+        </div>
+        <div>
+          <label for="disperseAddr">Disperse Contract (1-Tx 200 Users)</label>
+          <input type="text" id="disperseAddr" placeholder="0x... Disperse Contract" />
+        </div>
+        <div>
+          <label for="tokenDecimals">Token Decimals</label>
+          <input type="number" id="tokenDecimals" value="18" min="0" max="36" />
+        </div>
+        <div>
+          <label for="amountPerUser">$ADI Amount Per Address</label>
+          <input type="text" id="amountPerUser" value="100" />
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <div class="btn-group">
+          <button id="connectBtn" class="btn-primary">Connect BSC Wallet</button>
+          <button id="approveBtn">Approve Contract</button>
+          <button id="loadBtn">Load Entries</button>
+          <button id="send200ClickBtn" class="btn-batch">Send Up to 200 (1 Click)</button>
+        </div>
+        <div class="btn-group">
+          <button id="downloadPdfBtn" class="btn-pdf">Download PDF (Name, TxHash, Amount)</button>
+          <button id="exportCsvBtn">Export CSV</button>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div>Total Entries: <strong id="statTotal">0</strong></div>
+        <div>Pending: <strong id="statPending">0</strong></div>
+        <div>Sent: <strong id="statSent">0</strong></div>
+        <div>Your $ADI Balance: <strong id="statBalance">-</strong></div>
+      </div>
+
+      <div id="logBar" class="log-bar">Connect BSC wallet, click Load Entries, then click "Send Up to 200 (1 Click)".</div>
+    </div>
+
+    <div class="filter-bar">
+      <div style="font-size: 0.88rem; color: var(--muted);">
+        Showing: <strong id="showingCount" style="color: var(--text);">0</strong> entries
+      </div>
+      <div style="width: 190px;">
+        <select id="statusFilter">
+          <option value="all">Filter: All</option>
+          <option value="pending">Filter: Pending Only</option>
+          <option value="sent">Filter: Sent Only</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="entriesList" class="entries-grid"></div>
+  </div>
+
+  <script>
+    const BSC_CHAIN_ID_HEX = "0x38"; // 56 = BNB Smart Chain Mainnet
+    const BATCH_CAP = 200;
+
+    const ERC20_ABI = [
+      "function transfer(address to, uint256 amount) external returns (bool)",
+      "function approve(address spender, uint256 amount) external returns (bool)",
+      "function balanceOf(address account) external view returns (uint256)"
+    ];
+
+    const DISPERSE_ABI = [
+      "function disperseToken(address token, address[] calldata recipients, uint256[] calldata amounts) external"
+    ];
+
+    const fbUrlInput = document.getElementById("fbUrl");
+    const tokenAddrInput = document.getElementById("tokenAddr");
+    const disperseAddrInput = document.getElementById("disperseAddr");
+    const tokenDecimalsInput = document.getElementById("tokenDecimals");
+    const amountPerUserInput = document.getElementById("amountPerUser");
+    const statusFilterSelect = document.getElementById("statusFilter");
+
+    const connectBtn = document.getElementById("connectBtn");
+    const approveBtn = document.getElementById("approveBtn");
+    const loadBtn = document.getElementById("loadBtn");
+    const send200ClickBtn = document.getElementById("send200ClickBtn");
+    const downloadPdfBtn = document.getElementById("downloadPdfBtn");
+    const exportCsvBtn = document.getElementById("exportCsvBtn");
+
+    const walletStatus = document.getElementById("walletStatus");
+    const logBar = document.getElementById("logBar");
+    const entriesList = document.getElementById("entriesList");
+
+    const statTotal = document.getElementById("statTotal");
+    const statPending = document.getElementById("statPending");
+    const statSent = document.getElementById("statSent");
+    const statBalance = document.getElementById("statBalance");
+    const showingCount = document.getElementById("showingCount");
+
+    const savedFb = localStorage.getItem("adi_admin_fb_url_v3");
+    const savedDisperse = localStorage.getItem("adi_admin_disperse_addr_v3");
+    if (savedFb) fbUrlInput.value = savedFb;
+    if (savedDisperse) disperseAddrInput.value = savedDisperse;
+
+    let provider = null;
+    let signer = null;
+    let adminAddress = null;
+    let entriesMap = {};
+    let isBusy = false;
+
+    function setLog(msg) {
+      logBar.textContent = msg;
+    }
+
+    function getCleanDbUrl() {
+      const raw = fbUrlInput.value.trim().replace(/\/+$/, "");
+      if (raw) localStorage.setItem("adi_admin_fb_url_v3", raw);
+      return raw;
+    }
+
+    async function ensureBscNetwork() {
+      if (!window.ethereum) {
+        throw new Error("No EVM/BSC wallet provider found.");
+      }
+      const currentChain = await window.ethereum.request({ method: "eth_chainId" });
+      if (currentChain !== BSC_CHAIN_ID_HEX) {
+        try {
+          await window.ethereum.request({
+            method: "wallet_switchEthereumChain",
+            params: [{ chainId: BSC_CHAIN_ID_HEX }]
+          });
+        } catch (switchErr) {
+          if (switchErr.code === 4902) {
+            await window.ethereum.request({
+              method: "wallet_addEthereumChain",
+              params: [{
+                chainId: BSC_CHAIN_ID_HEX,
+                chainName: "BNB Smart Chain",
+                nativeCurrency: { name: "BNB", symbol: "BNB", decimals: 18 },
+                rpcUrls: ["https://bsc-dataseed.binance.org/"],
+                blockExplorerUrls: ["https://bscscan.com/"]
+              }]
+            });
+          } else {
+            throw switchErr;
+          }
+        }
+      }
+    }
+
+    async function refreshTokenBalance() {
+      if (!signer || !adminAddress) return;
+      try {
+        const tokenAddr = tokenAddrInput.value.trim();
+        const decimals = parseInt(tokenDecimalsInput.value, 10) || 18;
+        const contract = new ethers.Contract(tokenAddr, ERC20_ABI, signer);
+        const balRaw = await contract.balanceOf(adminAddress);
+        statBalance.textContent = `${ethers.formatUnits(balRaw, decimals)} $ADI`;
+      } catch {
+        statBalance.textContent = "Check contract";
+      }
+    }
+
+    async function connectWallet() {
+      try {
+        await ensureBscNetwork();
+        provider = new ethers.BrowserProvider(window.ethereum);
+        await provider.send("eth_requestAccounts", []);
+        signer = await provider.getSigner();
+        adminAddress = await signer.getAddress();
+        walletStatus.textContent = `BSC Connected: ${adminAddress.slice(0, 6)}...${adminAddress.slice(-4)}`;
+        setLog("Connected to BNB Smart Chain Mainnet.");
+        await refreshTokenBalance();
+      } catch (err) {
+        setLog(`Wallet connection failed: ${err.message}`);
+      }
+    }
+
+    async function approveDisperseContract() {
+      try {
+        const tokenAddr = tokenAddrInput.value.trim();
+        const disperseAddr = disperseAddrInput.value.trim();
+        if (!ethers.isAddress(tokenAddr) || !ethers.isAddress(disperseAddr)) {
+          setLog("Enter valid $ADI Token Contract and Disperse Contract addresses first.");
+          return;
+        }
+        localStorage.setItem("adi_admin_disperse_addr_v3", disperseAddr);
+        if (!signer) await connectWallet();
+        await ensureBscNetwork();
+
+        const tokenContract = new ethers.Contract(tokenAddr, ERC20_ABI, signer);
+        setLog("Sending token approval for Disperse Contract...");
+        const tx = await tokenContract.approve(disperseAddr, ethers.MaxUint256);
+        await tx.wait();
+        setLog(`Approved Disperse Contract (${disperseAddr}). Ready for single-click 200-user batch.`);
+      } catch (err) {
+        setLog(`Approve failed: ${err.shortMessage || err.message}`);
+      }
+    }
+
+    function updateStats(allItems) {
+      const total = allItems.length;
+      const sent = allItems.filter(item => item.status === "sent").length;
+      const pending = total - sent;
+      statTotal.textContent = String(total);
+      statPending.textContent = String(pending);
+      statSent.textContent = String(sent);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function renderEntries() {
+      const allItems = Object.entries(entriesMap).map(([key, val]) => ({ key, ...val }));
+      updateStats(allItems);
+
+      const filterVal = statusFilterSelect.value;
+      const filtered = allItems.filter(item => {
+        if (filterVal === "pending") return item.status !== "sent";
+        if (filterVal === "sent") return item.status === "sent";
+        return true;
+      });
+
+      showingCount.textContent = String(filtered.length);
+
+      if (filtered.length === 0) {
+        entriesList.innerHTML = `<div class="top-box">No matching submissions found.</div>`;
+        return;
+      }
+
+      entriesList.innerHTML = filtered.map(item => {
+        const isSent = item.status === "sent";
+        const txHtml = item.txHash
+          ? `<a class="tx-link" href="https://bscscan.com/tx/${item.txHash}" target="_blank" rel="noopener noreferrer">TxHash: ${item.txHash}</a>`
+          : "";
+
+        return `
+          <div class="entry-card">
+            <div class="entry-info">
+              <div class="name">${escapeHtml(item.name || "Unknown")}</div>
+              <div class="handle">X: ${escapeHtml(item.xHandle || "-")}</div>
+              <div class="wallet">${escapeHtml(item.wallet || item.key)}</div>
+              <span class="badge-status ${isSent ? "st-sent" : "st-pending"}">${isSent ? `SENT • ${escapeHtml(item.sentAmount || amountPerUserInput.value)} $ADI` : "PENDING"}</span>
+              ${txHtml}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function generatePayoutPdf(specificKeys = null) {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        setLog("PDF library failed to load. Check internet connection and reload.");
+        return;
+      }
+
+      const sourceItems = specificKeys
+        ? specificKeys.map(k => ({ key: k, ...entriesMap[k] })).filter(item => item && item.status === "sent")
+        : Object.entries(entriesMap)
+            .map(([key, val]) => ({ key, ...val }))
+            .filter(item => item.status === "sent");
+
+      if (sourceItems.length === 0) {
+        setLog("No SENT records available for PDF export.");
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+
+      const totalAmount = sourceItems.reduce((acc, item) => {
+        const n = parseFloat(item.sentAmount || amountPerUserInput.value || "0");
+        return acc + (Number.isFinite(n) ? n : 0);
+      }, 0);
+
+      doc.setFillColor(15, 19, 26);
+      doc.rect(0, 0, 297, 30, "F");
+
+      doc.setTextColor(238, 242, 246);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(15);
+      doc.text("$ADI Token Distribution — Payout Proof (Name, TxHash & Amount)", 14, 13);
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.setTextColor(203, 213, 225);
+      doc.text(`Network: BSC Mainnet  |  Recipients: ${sourceItems.length}  |  Total Amount: ${totalAmount} $ADI  |  Date: ${new Date().toISOString().slice(0, 10)}`, 14, 22);
+
+      const rows = sourceItems.map((item, idx) => [
+        String(idx + 1),
+        item.name || "Unknown",
+        `${item.sentAmount || amountPerUserInput.value} $ADI`,
+        item.txHash || "-"
+      ]);
+
+      doc.autoTable({
+        startY: 35,
+        head: [["#", "Name", "Amount", "TxHash"]],
+        body: rows,
+        theme: "grid",
+        styles: {
+          fontSize: 8.5,
+          cellPadding: 3,
+          textColor: [20, 24, 31],
+          lineColor: [203, 213, 225],
+          lineWidth: 0.2,
+          overflow: "linebreak"
+        },
+        headStyles: {
+          fillColor: [22, 28, 38],
+          textColor: [238, 242, 246],
+          fontStyle: "bold"
+        },
+        alternateRowStyles: {
+          fillColor: [244, 246, 249]
+        },
+        columnStyles: {
+          0: { cellWidth: 12, halign: "center" },
+          1: { cellWidth: 65 },
+          2: { cellWidth: 38, halign: "right", fontStyle: "bold" },
+          3: { cellWidth: 154, font: "courier", fontSize: 7.8 }
+        }
+      });
+
+      const fileName = `ADI-Payout-Proof-${new Date().toISOString().slice(0, 10)}.pdf`;
+      doc.save(fileName);
+      setLog(`PDF downloaded: ${fileName} (${sourceItems.length} recipients).`);
+    }
+
+    async function loadEntries() {
+      const dbUrl = getCleanDbUrl();
+      if (!dbUrl) {
+        setLog("Please enter Firebase Realtime DB URL.");
+        return;
+      }
+      setLog("Loading entries from Firebase...");
+      try {
+        const res = await fetch(`${dbUrl}/adi_1m_distribution.json`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        entriesMap = data && typeof data === "object" ? data : {};
+        renderEntries();
+        setLog(`Loaded ${Object.keys(entriesMap).length} entries.`);
+      } catch (err) {
+        setLog(`Load failed: ${err.message}`);
+      }
+    }
+
+async function saveBatchToFirebase(keys, txHash, amountStr) {
+      const dbUrl = getCleanDbUrl();
+      const nowIso = new Date().toISOString();
+
+      await Promise.all(keys.map(async (key) => {
+        const item = entriesMap[key];
+        const recipient = (item.wallet || key).trim();
+        const updated = {
+          ...item,
+          wallet: recipient,
+          status: "sent",
+          txHash,
+          sentAmount: amountStr,
+          sentAt: nowIso
+        };
+        entriesMap[key] = updated;
+        if (dbUrl) {
+          await fetch(`${dbUrl}/adi_1m_distribution/${key}.json`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(updated)
+          });
+        }
+      }));
+    }
+
+    async function sendUpTo200SingleClick() {
+      if (isBusy) return;
+
+      const pendingEntries = Object.entries(entriesMap)
+        .filter(([, val]) => val.status !== "sent")
+        .slice(0, BATCH_CAP);
+
+      if (pendingEntries.length === 0) {
+        setLog("No pending users left to send.");
+        return;
+      }
+
+      const tokenAddr = tokenAddrInput.value.trim();
+      const disperseAddr = disperseAddrInput.value.trim();
+      const decimals = parseInt(tokenDecimalsInput.value, 10) || 18;
+      const amountStr = amountPerUserInput.value.trim();
+
+      if (!ethers.isAddress(tokenAddr)) {
+        setLog("Invalid $ADI BEP-20 contract address.");
+        return;
+      }
+
+      isBusy = true;
+      send200ClickBtn.disabled = true;
+
+      try {
+        if (!signer) await connectWallet();
+        if (!signer) throw new Error("Wallet not connected.");
+        await ensureBscNetwork();
+
+        const keys = pendingEntries.map(([k]) => k);
+        const recipients = pendingEntries.map(([k, v]) => (v.wallet || k).trim());
+        const unitAmount = ethers.parseUnits(amountStr, decimals);
+        const amounts = recipients.map(() => unitAmount);
+
+        if (ethers.isAddress(disperseAddr)) {
+          localStorage.setItem("adi_admin_disperse_addr_v3", disperseAddr);
+          const disperseContract = new ethers.Contract(disperseAddr, DISPERSE_ABI, signer);
+          setLog(`Sending ${amountStr} $ADI to ${recipients.length} users in ONE transaction... Confirm in wallet.`);
+          const tx = await disperseContract.disperseToken(tokenAddr, recipients, amounts);
+          setLog(`Batch Tx sent (${tx.hash.slice(0, 14)}...). Waiting for confirmation...`);
+          await tx.wait();
+
+          await saveBatchToFirebase(keys, tx.hash, amountStr);
+          renderEntries();
+          await refreshTokenBalance();
+          generatePayoutPdf(keys);
+          setLog(`Success! Sent ${amountStr} $ADI to ${recipients.length} users in 1 click & generated PDF.`);
+        } else {
+          const tokenContract = new ethers.Contract(tokenAddr, ERC20_ABI, signer);
+          const completed = [];
+          for (let i = 0; i < pendingEntries.length; i++) {
+            const [k] = pendingEntries[i];
+            const toAddr = recipients[i];
+            setLog(`No Disperse Contract set — sending ${i + 1}/${recipients.length} (${toAddr})...`);
+            const tx = await tokenContract.transfer(toAddr, unitAmount);
+            await tx.wait();
+            await saveBatchToFirebase([k], tx.hash, amountStr);
+            completed.push(k);
+          }
+          renderEntries();
+          await refreshTokenBalance();
+          if (completed.length > 0) generatePayoutPdf(completed);
+          setLog(`Completed ${completed.length} transfers & generated PDF.`);
+        }
+      } catch (err) {
+        renderEntries();
+        await refreshTokenBalance();
+        setLog(`Payout error: ${err.shortMessage || err.message}`);
+      } finally {
+        isBusy = false;
+        send200ClickBtn.disabled = false;
+      }
+    }
+
+    function exportCsv() {
+      const items = Object.entries(entriesMap).map(([key, val]) => ({ key, ...val }));
+      if (items.length === 0) {
+        setLog("No entries to export.");
+        return;
+      }
+      const headers = ["Name", "Amount", "TxHash", "Wallet", "X Handle", "Status"];
+      const rows = items.map(item => [
+        item.name || "",
+        item.sentAmount || amountPerUserInput.value || "",
+        item.txHash || "",
+        item.wallet || item.key,
+        item.xHandle || "",
+        item.status || "pending"
+      ]);
+      const csvContent = [headers, ...rows]
+        .map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+        .join("\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `adi-payout-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setLog(`Exported ${items.length} entries to CSV.`);
+    }
+
+    connectBtn.addEventListener("click", connectWallet);
+    approveBtn.addEventListener("click", approveDisperseContract);
+    loadBtn.addEventListener("click", loadEntries);
+    send200ClickBtn.addEventListener("click", sendUpTo200SingleClick);
+    downloadPdfBtn.addEventListener("click", () => generatePayoutPdf());
+    statusFilterSelect.addEventListener("change", renderEntries);
+    exportCsvBtn.addEventListener("click", exportCsv);
+  </script>
+</body>
+</html>

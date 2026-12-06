@@ -354,7 +354,7 @@
   <main class="card">
     <span class="badge">$ADI Token • BNB Smart Chain</span>
     <h1>ADI 1M Token Distribution</h1>
-    <p class="subtitle">Follow our X profile before submitting. Your entry will be saved to Firebase, and each user can submit only once.</p>
+    <p class="subtitle">Follow our X profile before submitting. Only one submission is allowed per IP address.</p>
 
     <div class="notice-banner">
       <strong>Distribution Notice:</strong> Tokens will be sent to your wallet on the <strong>20th</strong>. Follow our <strong>Telegram</strong> and <strong>X</strong> for full details.
@@ -399,7 +399,7 @@
       </div>
       <h2 class="thanks-title">Thank You!</h2>
       <p class="thanks-desc">
-        Your <strong>$ADI 1M Token Distribution</strong> details have been saved to Firebase. Tokens will be sent to your wallet on the <strong>20th</strong>—follow our <strong>Telegram</strong> and <strong>X</strong> for full details:
+        Your <strong>$ADI 1M Token Distribution</strong> details have been saved. Tokens will be sent to your wallet on the <strong>20th</strong>—follow our <strong>Telegram</strong> and <strong>X</strong> for full details:
       </p>
       <div id="submittedSummary" class="submitted-summary"></div>
 
@@ -423,7 +423,6 @@
   <script>
     const FIREBASE_DB_URL = "https://new-aditoken-default-rtdb.firebaseio.com";
     const TARGET_X_USERNAME = "YOUR_X_USERNAME"; // Replace with your X username without @
-    const STORAGE_DEVICE_KEY = "adi_1m_dist_fb_submitted_v1";
 
     const xFollowLink = document.getElementById("xFollowLink");
     const cleanTargetX = TARGET_X_USERNAME.replace(/^@+/, "").trim();
@@ -452,8 +451,33 @@
     }
 
     function normalizeXHandle(handle) {
-      const cleaned = handle.trim().replace(/^@+/, "").toLowerCase();
+      const cleaned = handle.trim().replace(/^@+/, "");
       return cleaned ? `@${cleaned}` : "";
+    }
+
+    function sanitizeFirebaseKey(value) {
+      return String(value).replace(/[.#$[\]/]/g, "_");
+    }
+
+    async function detectClientIp() {
+      try {
+        const res = await fetch("https://api.ipify.org?format=json", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.ip) return String(data.ip).trim();
+        }
+      } catch (_) {}
+
+      try {
+        const res = await fetch("https://www.cloudflare.com/cdn-cgi/trace", { cache: "no-store" });
+        if (res.ok) {
+          const text = await res.text();
+          const match = text.match(/^ip=(.+)$/m);
+          if (match && match[1]) return match[1].trim();
+        }
+      } catch (_) {}
+
+      throw new Error("Could not detect your IP address.");
     }
 
     function showThanksScreen(data) {
@@ -466,24 +490,9 @@
       thanksBox.classList.add("active");
     }
 
-    const savedLocal = localStorage.getItem(STORAGE_DEVICE_KEY);
-    if (savedLocal) {
-      try {
-        showThanksScreen(JSON.parse(savedLocal));
-      } catch {
-        form.style.display = "none";
-        thanksBox.classList.add("active");
-      }
-    }
-
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       clearStatus();
-
-      if (localStorage.getItem(STORAGE_DEVICE_KEY)) {
-        showStatus("error", "A submission has already been recorded from this browser.");
-        return;
-      }
 
       const wallet = document.getElementById("bep20Address").value.trim();
       const name = document.getElementById("fullName").value.trim();
@@ -500,67 +509,67 @@
         return;
       }
 
-      if (!xHandle || !/^[a-z0-9_]{1,15}$/.test(xHandle.slice(1))) {
+      if (!xHandle || !/^[A-Za-z0-9_]{1,15}$/.test(xHandle.slice(1))) {
         showStatus("error", "Please enter a valid X handle (e.g., @username).");
         return;
       }
 
       const dbBase = FIREBASE_DB_URL.replace(/\/+$/, "");
-      const walletKey = wallet.toLowerCase();
-      const handleKey = xHandle.slice(1).toLowerCase();
 
       submitBtn.disabled = true;
       submitBtn.textContent = "Submitting...";
-      showStatus("info", "Checking for duplicates and saving to Firebase...");
+      showStatus("info", "Checking IP limit and saving your submission...");
 
       try {
-        const [walletCheckRes, handleCheckRes] = await Promise.all([
-          fetch(`${dbBase}/adi_1m_distribution/${walletKey}.json`),
-          fetch(`${dbBase}/adi_1m_handles/${handleKey}.json`)
-        ]);
+        const clientIp = await detectClientIp();
+        const ipKey = sanitizeFirebaseKey(clientIp);
 
-        const [existingWallet, existingHandle] = await Promise.all([
-          walletCheckRes.json(),
-          handleCheckRes.json()
-        ]);
+        const ipCheckRes = await fetch(`${dbBase}/adi_1m_ips/${ipKey}.json`, { cache: "no-store" });
+        const existingIpRecord = await ipCheckRes.json();
 
-        if (existingWallet || existingHandle) {
-          showStatus("error", "This BEP-20 wallet address or X handle has already been submitted.");
+        if (existingIpRecord) {
+          showStatus("error", "Only one submission is allowed per IP address.");
           return;
         }
+
+        const entryKey = `${ipKey}_${Date.now()}`;
+        const submittedAt = new Date().toISOString();
 
         const entryData = {
           wallet: wallet,
           name: name,
           xHandle: xHandle,
+          ip: clientIp,
           status: "pending",
           txHash: "",
-          submittedAt: new Date().toISOString()
+          submittedAt: submittedAt
         };
 
-        const [saveEntryRes, saveHandleRes] = await Promise.all([
-          fetch(`${dbBase}/adi_1m_distribution/${walletKey}.json`, {
+        const [saveIpRes, saveEntryRes] = await Promise.all([
+          fetch(`${dbBase}/adi_1m_ips/${ipKey}.json`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              ip: clientIp,
+              entryKey: entryKey,
+              submittedAt: submittedAt
+            })
+          }),
+          fetch(`${dbBase}/adi_1m_distribution/${entryKey}.json`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(entryData)
-          }),
-          fetch(`${dbBase}/adi_1m_handles/${handleKey}.json`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(walletKey)
           })
         ]);
 
-        if (!saveEntryRes.ok || !saveHandleRes.ok) {
+        if (!saveIpRes.ok || !saveEntryRes.ok) {
           throw new Error("Firebase write failed");
         }
 
-        const record = { wallet, name, xHandle };
-        localStorage.setItem(STORAGE_DEVICE_KEY, JSON.stringify(record));
         clearStatus();
-        showThanksScreen(record);
+        showThanksScreen({ wallet, name, xHandle });
       } catch (err) {
-        showStatus("error", "Failed to save to Firebase. Please check your database URL or rules.");
+        showStatus("error", err.message || "Submission failed. Please check your connection or Firebase rules.");
       } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = "Submit";

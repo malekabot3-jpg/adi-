@@ -17,6 +17,8 @@
       --err-line: rgba(239, 68, 68, 0.45);
       --ok-bg: #0f2418;
       --ok-line: #4ade80;
+      --warn-bg: rgba(251, 191, 36, 0.12);
+      --warn-line: rgba(251, 191, 36, 0.4);
     }
 
     * {
@@ -92,6 +94,10 @@
       box-shadow: 0 22px 55px rgba(0, 0, 0, 0.7);
       position: relative;
       overflow: hidden;
+    }
+
+    .form-view.hidden-view {
+      display: none;
     }
 
     .badge {
@@ -299,7 +305,7 @@
     .thanks-box {
       display: none;
       text-align: center;
-      padding: 18px 12px 8px;
+      padding: 12px 4px 6px;
       animation: popIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
@@ -308,9 +314,9 @@
     }
 
     .check-ring {
-      width: 74px;
-      height: 74px;
-      margin: 0 auto 16px;
+      width: 72px;
+      height: 72px;
+      margin: 0 auto 14px;
       border-radius: 50%;
       background: rgba(34, 197, 94, 0.14);
       border: 2px solid #4ade80;
@@ -322,8 +328,8 @@
     }
 
     .check-svg {
-      width: 38px;
-      height: 38px;
+      width: 36px;
+      height: 36px;
       stroke: #4ade80;
       stroke-width: 3.5;
       stroke-linecap: round;
@@ -341,14 +347,45 @@
       font-size: 1.3rem;
       font-weight: 700;
       color: #86efac;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
 
     .thanks-desc {
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       color: var(--silver-accent);
-      line-height: 1.55;
+      line-height: 1.5;
       margin-bottom: 14px;
+    }
+
+    .live-counter-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .counter-card {
+      background: var(--field-bg);
+      border: 1px solid var(--silver-line);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .counter-label {
+      font-size: 0.76rem;
+      color: var(--silver-mid);
+      margin-bottom: 4px;
+    }
+
+    .counter-value {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: var(--silver-light);
+    }
+
+    .counter-value.paid-num {
+      color: #4ade80;
     }
 
     .submitted-summary {
@@ -356,16 +393,46 @@
       background: var(--field-bg);
       border: 1px solid var(--silver-line);
       border-radius: 12px;
-      padding: 12px 14px;
+      padding: 13px 14px;
       font-size: 0.84rem;
       color: var(--silver-mid);
-      line-height: 1.6;
+      line-height: 1.65;
       word-break: break-all;
       margin-bottom: 16px;
     }
 
     .submitted-summary strong {
       color: var(--silver-light);
+    }
+
+    .payout-pill {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .payout-pending {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-line);
+      color: #fbbf24;
+    }
+
+    .payout-done {
+      background: rgba(74, 222, 128, 0.14);
+      border: 1px solid rgba(74, 222, 128, 0.45);
+      color: #4ade80;
+    }
+
+    .tx-link {
+      color: #93c5fd;
+      text-decoration: none;
+    }
+
+    .tx-link:hover {
+      text-decoration: underline;
     }
 
     .action-links {
@@ -433,48 +500,50 @@
   </div>
 
   <main class="card">
-    <span class="badge">$ADI Token • BNB Smart Chain</span>
-    <h1>ADI 1M Token Distribution</h1>
-    <p class="subtitle">Follow our X profile before submitting. Enter your BEP-20 wallet address, name, and X handle to register for distribution.</p>
+    <div id="formView" class="form-view">
+      <span class="badge">$ADI Token • BNB Smart Chain</span>
+      <h1>ADI 1M Token Distribution</h1>
+      <p class="subtitle">Follow our X profile before submitting. Enter your BEP-20 wallet address, name, and X handle to register for distribution.</p>
 
-    <div class="schedule-showcase">
-      <span class="schedule-tag">Distribution Schedule</span>
-      <div class="schedule-heading">Tokens Will Be Distributed on the 20th</div>
-      <p class="schedule-copy">
-        All eligible $ADI tokens will be sent directly to submitted BEP-20 wallets on the <strong>20th</strong>. Follow our official <strong>Telegram</strong> and <strong>X</strong> channels for full distribution details, payout updates, and announcements.
-      </p>
+      <div class="schedule-showcase">
+        <span class="schedule-tag">Distribution Schedule</span>
+        <div class="schedule-heading">Tokens Will Be Distributed on the 20th</div>
+        <p class="schedule-copy">
+          All eligible $ADI tokens will be sent directly to submitted BEP-20 wallets on the <strong>20th</strong>. Follow our official <strong>Telegram</strong> and <strong>X</strong> channels for full distribution details, payout updates, and announcements.
+        </p>
+      </div>
+
+      <div class="follow-box">
+        <div class="follow-text">
+          <strong>Follow Us on X First</strong>
+          Click the button to follow for the latest updates.
+        </div>
+        <a id="xFollowLink" class="follow-btn" href="https://x.com/intent/follow?screen_name=YOUR_X_USERNAME" target="_blank" rel="noopener noreferrer">
+          Follow on X
+        </a>
+      </div>
+
+      <form id="adiDistributionForm" novalidate>
+        <div class="form-group">
+          <label for="bep20Address">1. BEP-20 Wallet Address</label>
+          <input type="text" id="bep20Address" name="bep20Address" placeholder="0x..." autocomplete="off" required />
+          <div class="hint">Enter a valid BNB Smart Chain (BEP-20) address starting with 0x (42 characters).</div>
+        </div>
+
+        <div class="form-group">
+          <label for="fullName">2. Name</label>
+          <input type="text" id="fullName" name="fullName" placeholder="Enter your name" required />
+        </div>
+
+        <div class="form-group">
+          <label for="xHandle">3. X Handle</label>
+          <input type="text" id="xHandle" name="xHandle" placeholder="@username" required />
+        </div>
+
+        <button type="submit" id="submitBtn" class="submit-btn">Submit</button>
+        <div id="statusMsg" class="status" role="status" aria-live="polite"></div>
+      </form>
     </div>
-
-    <div class="follow-box">
-      <div class="follow-text">
-        <strong>Follow Us on X First</strong>
-        Click the button to follow for the latest updates.
-      </div>
-      <a id="xFollowLink" class="follow-btn" href="https://x.com/intent/follow?screen_name=YOUR_X_USERNAME" target="_blank" rel="noopener noreferrer">
-        Follow on X
-      </a>
-    </div>
-
-    <form id="adiDistributionForm" novalidate>
-      <div class="form-group">
-        <label for="bep20Address">1. BEP-20 Wallet Address</label>
-        <input type="text" id="bep20Address" name="bep20Address" placeholder="0x..." autocomplete="off" required />
-        <div class="hint">Enter a valid BNB Smart Chain (BEP-20) address starting with 0x (42 characters).</div>
-      </div>
-
-      <div class="form-group">
-        <label for="fullName">2. Name</label>
-        <input type="text" id="fullName" name="fullName" placeholder="Enter your name" required />
-      </div>
-
-      <div class="form-group">
-        <label for="xHandle">3. X Handle</label>
-        <input type="text" id="xHandle" name="xHandle" placeholder="@username" required />
-      </div>
-
-      <button type="submit" id="submitBtn" class="submit-btn">Submit</button>
-      <div id="statusMsg" class="status" role="status" aria-live="polite"></div>
-    </form>
 
     <section id="thanksBox" class="thanks-box" aria-live="polite">
       <div class="check-ring">
@@ -482,10 +551,22 @@
           <path class="check-path" d="M8 19 L15 26 L28 11" />
         </svg>
       </div>
-      <h2 class="thanks-title">Thank You!</h2>
+      <h2 class="thanks-title">Submission Confirmed!</h2>
       <p class="thanks-desc">
-        Your <strong>$ADI 1M Token Distribution</strong> submission is confirmed. Tokens will be distributed to your wallet on the <strong>20th</strong>—follow our <strong>Telegram</strong> and <strong>X</strong> for full details:
+        Your <strong>$ADI 1M Token Distribution</strong> submission is saved. Tokens will be distributed on the <strong>20th</strong>—follow our <strong>Telegram</strong> and <strong>X</strong> for full details:
       </p>
+
+      <div class="live-counter-grid">
+        <div class="counter-card">
+          <div class="counter-label">Total Submitted</div>
+          <div id="totalSubmittedCount" class="counter-value">0</div>
+        </div>
+        <div class="counter-card">
+          <div class="counter-label">Total Paid</div>
+          <div id="totalPaidCount" class="counter-value paid-num">0</div>
+        </div>
+      </div>
+
       <div id="submittedSummary" class="submitted-summary"></div>
 
       <div class="action-links">
@@ -507,7 +588,8 @@
 
   <script>
     const FIREBASE_DB_URL = "https://new-aditoken-default-rtdb.firebaseio.com";
-    const TARGET_X_USERNAME = "YOUR_X_USERNAME"; // Replace with your X username without @
+    const TARGET_X_USERNAME = "YOUR_X_USERNAME";
+    const SUBMITTED_STORAGE_KEY = "adi_1m_submitted_receipt_v1";
 
     const xFollowLink = document.getElementById("xFollowLink");
     const cleanTargetX = TARGET_X_USERNAME.replace(/^@+/, "").trim();
@@ -515,12 +597,18 @@
       xFollowLink.href = `https://x.com/intent/follow?screen_name=${encodeURIComponent(cleanTargetX)}`;
     }
 
+    const formView = document.getElementById("formView");
     const form = document.getElementById("adiDistributionForm");
     const submitBtn = document.getElementById("submitBtn");
     const statusMsg = document.getElementById("statusMsg");
     const thanksBox = document.getElementById("thanksBox");
     const submittedSummary = document.getElementById("submittedSummary");
     const confirmToast = document.getElementById("confirmToast");
+    const totalSubmittedCount = document.getElementById("totalSubmittedCount");
+    const totalPaidCount = document.getElementById("totalPaidCount");
+
+    let currentReceipt = null;
+    let pollTimer = null;
 
     function showStatus(type, text) {
       statusMsg.className = `status ${type}`;
@@ -564,18 +652,88 @@
       }
     }
 
-    function showThanksScreen(data, notify = false) {
-      form.style.display = "none";
+    function renderReceiptSummary(data, liveRecord = null) {
+      const address = (liveRecord && liveRecord.wallet) || data.wallet || "-";
+      const name = (liveRecord && liveRecord.name) || data.name || "-";
+      const xHandle = (liveRecord && liveRecord.xHandle) || data.xHandle || "-";
+      const isPaid = Boolean(liveRecord && (liveRecord.status === "sent" || liveRecord.txHash));
+      const txHash = (liveRecord && liveRecord.txHash) || "";
+      const amount = (liveRecord && (liveRecord.sentAmount || liveRecord.amount)) || "";
+
+      const statusBadge = isPaid
+        ? `<span class="payout-pill payout-done">PAID</span>`
+        : `<span class="payout-pill payout-pending">PENDING (Distribution on the 20th)</span>`;
+
+      const payoutDetailsHtml = isPaid
+        ? `
+          <div><strong>Amount:</strong> ${amount ? `${amount} $ADI` : "Sent"}</div>
+          <div><strong>TxHash:</strong> ${txHash ? `<a class="tx-link" href="https://bscscan.com/tx/${txHash}" target="_blank" rel="noopener noreferrer">${txHash}</a>` : "Confirmed"}</div>
+        `
+        : "";
+
       submittedSummary.innerHTML = `
-        <div><strong>BEP-20 Wallet:</strong> ${data.wallet}</div>
-        <div><strong>Name:</strong> ${data.name}</div>
-        <div><strong>X Handle:</strong> ${data.xHandle}</div>
+        <div><strong>Address:</strong> ${address}</div>
+        <div><strong>Name:</strong> ${name}</div>
+        <div><strong>X Handle:</strong> ${xHandle}</div>
+        <div><strong>Payment Status:</strong> ${statusBadge}</div>
+        ${payoutDetailsHtml}
       `;
+    }
+
+    async function syncLiveStatsAndPayout() {
+      if (!currentReceipt) return;
+      const dbBase = FIREBASE_DB_URL.replace(/\/+$/, "");
+
+      try {
+        const res = await fetch(`${dbBase}/adi_1m_distribution.json?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const rawData = await res.json();
+        const entries = rawData && typeof rawData === "object" ? Object.entries(rawData) : [];
+
+        const totalUsers = entries.length;
+        const paidUsers = entries.filter(([, item]) => item && (item.status === "sent" || Boolean(item.txHash))).length;
+
+        totalSubmittedCount.textContent = String(totalUsers);
+        totalPaidCount.textContent = String(paidUsers);
+
+        let matchedRecord = null;
+        if (currentReceipt.entryKey && rawData && rawData[currentReceipt.entryKey]) {
+          matchedRecord = rawData[currentReceipt.entryKey];
+        } else if (currentReceipt.wallet) {
+          const targetW = currentReceipt.wallet.toLowerCase();
+          const found = entries.find(([, item]) => item && String(item.wallet || "").toLowerCase() === targetW);
+          if (found) matchedRecord = found[1];
+        }
+
+        renderReceiptSummary(currentReceipt, matchedRecord);
+      } catch (_) {}
+    }
+
+    function renderSubmissionPageOnly(data, notify = false) {
+      currentReceipt = data;
+      formView.classList.add("hidden-view");
+      renderReceiptSummary(data, null);
       thanksBox.classList.add("active");
+
       if (notify) {
         triggerConfirmationNotification(data.name);
       }
+
+      syncLiveStatsAndPayout();
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(syncLiveStatsAndPayout, 12000);
     }
+
+    (function restoreSubmittedPageIfExists() {
+      try {
+        const raw = localStorage.getItem(SUBMITTED_STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.wallet && parsed.name && parsed.xHandle) {
+          renderSubmissionPageOnly(parsed, false);
+        }
+      } catch (_) {}
+    })();
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -605,7 +763,7 @@
 
       submitBtn.disabled = true;
       submitBtn.textContent = "Submitting...";
-      showStatus("info", "Saving your submission to Firebase...");
+      showStatus("info", "Saving your submission...");
 
       try {
         const entryKey = `${wallet.toLowerCase()}_${Date.now()}`;
@@ -615,6 +773,7 @@
           xHandle: xHandle,
           status: "pending",
           txHash: "",
+          sentAmount: "",
           submittedAt: new Date().toISOString()
         };
 
@@ -628,8 +787,13 @@
           throw new Error("Firebase write failed");
         }
 
+        const receipt = { entryKey, wallet, name, xHandle };
+        try {
+          localStorage.setItem(SUBMITTED_STORAGE_KEY, JSON.stringify(receipt));
+        } catch (_) {}
+
         clearStatus();
-        showThanksScreen({ wallet, name, xHandle }, true);
+        renderSubmissionPageOnly(receipt, true);
       } catch (err) {
         showStatus("error", err.message || "Submission failed. Please check your connection or Firebase rules.");
       } finally {
